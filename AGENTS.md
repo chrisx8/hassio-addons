@@ -8,7 +8,7 @@ There is no local build system or test suite. Images are built and published to 
 
 ## Commands
 
-Lint (configured in `.pre-commit-config.yaml`):
+Lint with `prek.toml`:
 
 ```bash
 prek run --all-files
