@@ -3,6 +3,21 @@
 # Runs after the machine has been logged in into the Tailscale network
 # ==============================================================================
 
+home_assistant_target() {
+    # Supervisor starts services apps before Core reports its HTTP settings.
+    bashio::api.supervisor GET /info |
+        jq --exit-status '.state == "running"' >/dev/null || return 1
+
+    bashio::api.supervisor GET /core/info | jq --exit-status --raw-output --slurp '
+        select(length == 1)
+        | .[0]
+        | select(.port | type == "number")
+        | select(.port >= 1 and .port <= 65535)
+        | select(.ssl | type == "boolean")
+        | (if .ssl then "https+insecure" else "http" end) + "://homeassistant:\(.port)"
+    '
+}
+
 # Load config
 accept_dns=$(bashio::config 'accept_dns')
 advertise_exit_node=$(bashio::config 'advertise_exit_node')
@@ -21,21 +36,31 @@ while ! bashio::fs.socket_exists "/var/run/tailscale/tailscaled.sock"; do
     sleep 1
 done
 
-# Wait for the network to be available and logged in
-while true; do
-    if /opt/tailscale status --json --peers=false --self=false |
-        jq --exit-status '.BackendState == "Running" or .BackendState == "NeedsLogin"'
-    then
-        IFS=","
-        timeout 5 /opt/tailscale funnel reset
-        timeout 10 /opt/tailscale up \
-            --hostname "$(bashio::info.hostname)" \
-            --accept-dns="${accept_dns}" \
-            --advertise-exit-node="${advertise_exit_node}" \
-            --advertise-routes "${advertise_routes}"
-        timeout 10 /opt/tailscale funnel --bg --yes --https="${funnel}" http://homeassistant:8123
-        bashio::exit.ok
-    fi
-    # Well... wait a bit more
+# Wait for the daemon to be ready
+until /opt/tailscale status --json --peers=false --self=false |
+    jq --exit-status '.BackendState == "Running" or .BackendState == "NeedsLogin"' >/dev/null
+do
     sleep 2
 done
+
+if [ "${funnel}" = "off" ]; then
+    timeout 5 /opt/tailscale funnel reset
+fi
+
+IFS=","
+timeout 10 /opt/tailscale up \
+    --hostname "$(bashio::info.hostname)" \
+    --accept-dns="${accept_dns}" \
+    --advertise-exit-node="${advertise_exit_node}" \
+    --advertise-routes "${advertise_routes}"
+
+if [ "${funnel}" != "off" ]; then
+    bashio::log.info 'Waiting for Home Assistant Core before configuring Funnel...'
+    until funnel_target=$(home_assistant_target); do
+        sleep 2
+    done
+    timeout 5 /opt/tailscale funnel reset
+    timeout 10 /opt/tailscale funnel --bg --yes --https="${funnel}" "${funnel_target}"
+fi
+
+bashio::exit.ok
