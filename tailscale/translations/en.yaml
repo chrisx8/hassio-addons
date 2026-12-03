@@ -11,3 +11,8 @@ configuration:
     description: >-
       Advertise this Tailscale node as a Subnet Router. Specify routes using CIDR
       notation.
+  funnel:
+    name: Tailscale Funnel
+    description: >-
+      Choose an HTTPS port to expose the Home Assistant UI over Tailscale Funnel,
+      or select off to disable Funnel.

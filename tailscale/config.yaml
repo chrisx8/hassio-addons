@@ -12,6 +12,7 @@ arch:
   - amd64
 devices:
   - /dev/net/tun
+hassio_api: true
 host_network: true
 init: false
 privileged:
@@ -20,8 +21,10 @@ options:
   accept_dns: false
   advertise_exit_node: false
   advertise_routes: []
+  funnel: "off"
 schema:
   accept_dns: bool
   advertise_exit_node: bool
   advertise_routes:
     - str
+  funnel: list(off|443|8443|10000)
