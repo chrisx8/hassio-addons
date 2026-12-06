@@ -68,4 +68,4 @@ Under **Settings > System > Network > HTTP server**:
 
 - Enable **Trust X-Forwarded-For**
 - Add the app's source IP under **Trusted proxies**. On Home Assistant OS, this
-  should be `172.30.32.1`.
+  should be the host's IP address.
